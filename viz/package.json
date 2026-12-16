@@ -20,7 +20,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.62.1",
-    "serve": "^14.2.6",
+    "serve": "^14.2.8",
     "vite": "^8.2.2"
   }
 }
