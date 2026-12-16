@@ -23,7 +23,7 @@ jobs:
     name: Python — ruff + pytest
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7.0.0
+      - uses: actions/checkout@v7.0.1
         with:
           # The results database ships via Git LFS. Without this the checkout
           # leaves a ~130-byte pointer, and the tests that read it SKIP rather
@@ -66,10 +66,10 @@ jobs:
     env:
       TF_PLUGIN_CACHE_DIR: ${{ github.workspace }}/.terraform.d/plugin-cache
     steps:
-      - uses: actions/checkout@v7.0.0
+      - uses: actions/checkout@v7.0.1
 
       - name: Cache Terraform providers
-        uses: actions/cache@v6.0.0
+        uses: actions/cache@v6.1.0
         with:
           path: ${{ env.TF_PLUGIN_CACHE_DIR }}
           # Keyed on the .tf files (which hold the provider constraints), so the
