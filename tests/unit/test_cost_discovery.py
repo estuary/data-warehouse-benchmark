@@ -69,6 +69,38 @@ def test_capture_valid_file_with_zero_reachable(tmp_path, monkeypatch):
     assert "motherduck" in doc["errors"]
 
 
+def test_cli_reports_failed_capture_over_an_existing_entry(tmp_path, monkeypatch):
+    """The file merges, so an engine that failed this run can still have an older
+    entry in it: that is a miss, and only this run's captures are counted."""
+    from typer.testing import CliRunner
+
+    from benchmark import cli
+
+    connectors = {
+        "motherduck": _FakeConnector(compute={"tier": "jumbo"}),
+        "clickhouse": _FakeConnector(raises=True),  # has an older entry
+        "databricks": _FakeConnector(raises=True),  # never captured
+    }
+    monkeypatch.setattr(discovery, "create_connector", connectors.__getitem__)
+    monkeypatch.setattr(cli, "_configure", lambda verbose=False: None)
+    out = tmp_path / "cost_config.json"
+    older = {"clickhouse": {"replicas": 3}, "redshift": {"baseline_rpu": 32}}
+    out.write_text(json.dumps({"platforms": older}), encoding="utf-8")
+
+    result = CliRunner().invoke(
+        cli.app, ["capture-cost-config", "--platforms", ",".join(connectors), "--out", str(out)]
+    )
+
+    assert result.exit_code == 0, result.output
+    lines = [" ".join(line.split()) for line in result.output.splitlines()]
+    assert "ok motherduck {'tier': 'jumbo'}" in lines
+    assert "miss clickhouse Network is unreachable (previous entry kept)" in lines
+    assert "miss databricks Network is unreachable" in lines
+    assert lines[-1] == "1 captured, 2 unavailable"
+    # The older entries stay in the file: one failed, one was not in this sweep.
+    assert json.loads(out.read_text())["platforms"] == {**older, "motherduck": {"tier": "jumbo"}}
+
+
 def test_load_yells_when_missing(tmp_path):
     with pytest.raises(BenchmarkError, match="capture-cost-config"):
         discovery.load_cost_config(tmp_path / "nope.json")

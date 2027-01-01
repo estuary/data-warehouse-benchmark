@@ -767,7 +767,8 @@ collector rate inputs (MotherDuck/BigQuery/ClickHouse/Redshift override the
 mapping: Redshift maps the workgroup's `base_capacity` to `baseline_rpu`;
 BigQuery reports `tier` plus, for provenance, the live `slot_capacity`; the
 other two fall back to collector defaults). It **merges** into any existing
-`cost_config.json` (platforms not in the sweep are preserved) and records a
+`cost_config.json` (platforms not in the sweep are preserved, and one that could not
+be read is listed as `miss` and keeps its previous entry) and records a
 per-**compute-size** entry under `platforms[<p>].sizes[<compute_label>]` in addition
 to the flat latest kwargs. So switching a Duckling/warehouse size and re-running
 `capture-cost-config` accumulates the new size next to the old: no hand-editing.
