@@ -2684,9 +2684,10 @@ def capture_cost_config_cmd(
     Reads the cost-driving knob (MotherDuck tier, ClickHouse vCPU×replicas,
     BigQuery edition, …) live from each platform.
     Unreachable / non-self-reporting platforms are recorded under ``errors``; the
-    file is always written and always valid JSON, merged into an existing one. The
-    ``sql``, ``cold``, ``concurrency`` and ``sustained`` passes exit 2 without it
-    and warn for any platform missing from it.
+    file is always written and always valid JSON, merged into an existing one. A
+    platform that fails keeps its previous entry, if any, and is listed as ``miss``.
+    The ``sql``, ``cold``, ``concurrency`` and ``sustained`` passes exit 2 without
+    the file and warn for any platform missing from it.
     """
     _configure(verbose)
     from .cost.discovery import capture_cost_config
@@ -2694,12 +2695,18 @@ def capture_cost_config_cmd(
     plats = _resolve_platforms(platforms)
     doc = capture_cost_config(plats, out)
     typer.echo(f"\ncost-config → {out}")
+    captured = 0
     for platform in plats:
-        if platform in doc["platforms"]:
+        # The document is merged, so an engine that failed this run can still have an
+        # older entry under "platforms": "errors" decides.
+        has_entry = platform in doc["platforms"]
+        if has_entry and platform not in doc["errors"]:
+            captured += 1
             typer.echo(f"  ok   {platform:<12} {doc['platforms'][platform]}")
         else:
-            typer.echo(f"  miss {platform:<12} {doc['errors'].get(platform, 'unknown')}")
-    typer.echo(f"\n{len(doc['platforms'])} captured, {len(doc['errors'])} unavailable")
+            kept = " (previous entry kept)" if has_entry else ""
+            typer.echo(f"  miss {platform:<12} {doc['errors'].get(platform, 'unknown')}{kept}")
+    typer.echo(f"\n{captured} captured, {len(doc['errors'])} unavailable")
 
 
 @app.command("analyze")
